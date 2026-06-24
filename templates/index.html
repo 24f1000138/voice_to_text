@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Transcriber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100vh;
+      font-family: 'Inter', sans-serif;
+      background: #080a0f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 540px;
+      background: #0d0f14;
+      border-radius: 28px;
+      padding: 2.75rem 2rem 2.25rem;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .bg-orb-1 {
+      position: absolute;
+      width: 380px;
+      height: 380px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.16) 0%, transparent 70%);
+      top: -120px;
+      left: -80px;
+      pointer-events: none;
+    }
+
+    .bg-orb-2 {
+      position: absolute;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(20, 184, 166, 0.11) 0%, transparent 70%);
+      bottom: 40px;
+      right: -60px;
+      pointer-events: none;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 2.25rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    .header-eyebrow {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(99, 102, 241, 0.9);
+      margin-bottom: 10px;
+    }
+
+    .header-title {
+      font-size: 26px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.93);
+      letter-spacing: -0.025em;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 20px;
+      padding: 1.75rem;
+      width: 100%;
+      position: relative;
+      z-index: 1;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: border-color 0.4s, box-shadow 0.4s;
+    }
+
+    .card.recording {
+      border-color: rgba(239, 68, 68, 0.35);
+      animation: recordingPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes recordingPulse {
+      0%, 100% { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.1), 0 0 22px rgba(239, 68, 68, 0.07); }
+      50%       { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.22), 0 0 42px rgba(239, 68, 68, 0.14); }
+    }
+
+    /* ── Language selector ── */
+    .lang-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 1.75rem;
+    }
+
+    .lang-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.38);
+      white-space: nowrap;
+    }
+
+    .lang-select {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      color: rgba(255, 255, 255, 0.85);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      padding: 9px 32px 9px 13px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.32)' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 11px center;
+      background-size: 12px;
+    }
+
+    .lang-select:hover { border-color: rgba(255, 255, 255, 0.2); background-color: rgba(255,255,255,0.07); }
+    .lang-select:focus { border-color: rgba(99, 102, 241, 0.5); }
+    .lang-select option { background: #1a1c24; color: #e2e4ef; }
+
+    /* ── Visualizer ── */
+    .visualizer-zone {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100px;
+      margin-bottom: 1.75rem;
+      position: relative;
+    }
+
+    .mic-ring {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: rgba(99, 102, 241, 0.1);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background 0.35s, border-color 0.35s;
+      flex-shrink: 0;
+    }
+
+    .mic-ring.active {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.4);
+      animation: ringPop 1.8s ease-in-out infinite;
+    }
+
+    @keyframes ringPop {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.05); }
+    }
+
+    .mic-ring::before {
+      content: '';
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+      border: 1px solid rgba(99, 102, 241, 0.1);
+      opacity: 0;
+      transition: opacity 0.35s;
+    }
+
+    .mic-ring.active::before {
+      opacity: 1;
+      border-color: rgba(239, 68, 68, 0.18);
+      animation: ripple 1.9s ease-out infinite;
+    }
+
+    @keyframes ripple {
+      0%   { transform: scale(1); opacity: 0.65; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+
+    .mic-icon {
+      width: 30px;
+      height: 30px;
+      color: rgba(160, 163, 255, 0.9);
+      transition: color 0.35s;
+    }
+
+    .mic-ring.active .mic-icon {
+      color: rgba(252, 165, 165, 0.95);
+    }
+
+    /* Waveform bars */
+    .bars-wrap {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      position: absolute;
+      left: calc(50% + 48px);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .bars-wrap.visible { opacity: 1; }
+
+    .bar {
+      width: 3px;
+      height: 8px;
+      border-radius: 2px;
+      background: rgba(239, 68, 68, 0.7);
+    }
+
+    .bars-wrap.visible .bar:nth-child(1) { animation: barBounce 0.85s ease-in-out infinite 0.00s; }
+    .bars-wrap.visible .bar:nth-child(2) { animation: barBounce 0.85s ease-in-out infinite 0.10s; }
+    .bars-wrap.visible .bar:nth-child(3) { animation: barBounce 0.85s ease-in-out infinite 0.20s; }
+    .bars-wrap.visible .bar:nth-child(4) { animation: barBounce 0.85s ease-in-out infinite 0.15s; }
+    .bars-wrap.visible .bar:nth-child(5) { animation: barBounce 0.85s ease-in-out infinite 0.05s; }
+    .bars-wrap.visible .bar:nth-child(6) { animation: barBounce 0.85s ease-in-out infinite 0.25s; }
+    .bars-wrap.visible .bar:nth-child(7) { animation: barBounce 0.85s ease-in-out infinite 0.10s; }
+
+    @keyframes barBounce {
+      0%, 100% { height: 8px;  opacity: 0.45; }
+      50%       { height: 30px; opacity: 1; }
+    }
+
+    .status-text {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.28);
+      letter-spacing: 0.05em;
+      transition: color 0.3s;
+      pointer-events: none;
+    }
+
+    .status-text.active { color: rgba(252, 165, 165, 0.7); }
+
+    .dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.85);
+      margin-right: 5px;
+      vertical-align: middle;
+      animation: dotPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.25; }
+    }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(255, 255, 255, 0.72);
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 0.18s, border-color 0.18s, transform 0.12s, color 0.18s, opacity 0.2s;
+      outline: none;
+      user-select: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+
+    .btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .btn-start {
+      border-color: rgba(99, 102, 241, 0.32);
+      color: rgba(167, 169, 255, 0.9);
+    }
+    .btn-start:hover:not(:disabled) {
+      background: rgba(99, 102, 241, 0.12);
+      border-color: rgba(99, 102, 241, 0.5);
+      color: rgba(199, 200, 255, 1);
+    }
+
+    .btn-stop {
+      border-color: rgba(239, 68, 68, 0.25);
+      color: rgba(252, 165, 165, 0.8);
+    }
+    .btn-stop:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.42);
+      color: rgba(254, 202, 202, 1);
+    }
+
+    .btn-convert {
+      flex: 1.3;
+      border-color: rgba(20, 184, 166, 0.28);
+      color: rgba(94, 234, 212, 0.85);
+    }
+    .btn-convert:hover:not(:disabled) {
+      background: rgba(20, 184, 166, 0.1);
+      border-color: rgba(20, 184, 166, 0.5);
+      color: rgba(153, 246, 228, 1);
+    }
+
+    .btn-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(94, 234, 212, 0.2);
+      border-top-color: rgba(94, 234, 212, 0.85);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Output ── */
+    .output-wrap { position: relative; }
+
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .output-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.3);
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .copy-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.4);
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.12s;
+      outline: none;
+      user-select: none;
+    }
+
+    .copy-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .copy-btn:active:not(:disabled) { transform: scale(0.96); }
+
+    .copy-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+    .copy-btn.copied {
+      border-color: rgba(20, 184, 166, 0.4);
+      color: rgba(94, 234, 212, 0.9);
+      background: rgba(20, 184, 166, 0.08);
+    }
+
+    .copy-icon { width: 12px; height: 12px; flex-shrink: 0; }
+
+    .output-area {
+      width: 100%;
+      min-height: 100px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 13px 15px;
+      color: rgba(255, 255, 255, 0.82);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      line-height: 1.65;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .output-area::placeholder {
+      color: rgba(255, 255, 255, 0.18);
+      font-style: italic;
+    }
+
+    .output-area:focus { border-color: rgba(255, 255, 255, 0.13); }
+
+    /* ── Toast ── */
+    .toast {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 12px;
+      color: rgba(252, 165, 165, 0.8);
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      min-height: 18px;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <div class="bg-orb-1"></div>
+    <div class="bg-orb-2"></div>
+
+    <div class="header">
+      <p class="header-eyebrow">Powered by Whisper Model</p>
+      <h1 class="header-title">Voice Transcriber</h1>
+    </div>
+
+    <div class="card" id="mainCard">
+
+      <!-- Language selector -->
+      <div class="lang-row">
+        <span class="lang-label">Language</span>
+        <select class="lang-select" id="language">
+          <option value="">Auto detect</option>
+          <option value="en">English</option>
+          <option value="ta">Tamil</option>
+          <option value="hi">Hindi</option>
+          <option value="ja">Japanese</option>
+          <option value="de">German</option>
+          <option value="es">Spanish</option>
+        </select>
+      </div>
+
+      <!-- Mic visualizer -->
+      <div class="visualizer-zone">
+        <div class="mic-ring" id="micRing">
+          <svg class="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+            <line x1="8"  y1="21" x2="16" y2="21"/>
+          </svg>
+        </div>
+
+        <div class="bars-wrap" id="barsWrap">
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+        </div>
+
+        <p class="status-text" id="statusText">Ready to record</p>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="btn-row">
+        <button class="btn btn-start" id="startBtn">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>
+          </svg>
+          Record
+        </button>
+
+        <button class="btn btn-stop" id="stopBtn" disabled>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+            <rect x="5" y="5" width="14" height="14" rx="2"/>
+          </svg>
+          Stop
+        </button>
+
+        <button class="btn btn-convert" id="convertBtn" disabled>
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          Transcribe
+        </button>
+      </div>
+
+      <!-- Output -->
+      <div class="output-wrap">
+        <div class="output-header">
+          <p class="output-label">Transcript</p>
+          <button class="copy-btn" id="copyBtn" disabled>
+            <svg class="copy-icon" id="copyIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            Copy
+          </button>
+        </div>
+        <textarea class="output-area" id="output"
+                  placeholder="Your transcription will appear here…"
+                  readonly></textarea>
+        <p class="toast" id="toast">⚠ Recording still processing — please wait</p>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    let mediaRecorder;
+    let audioChunks = [];
+    let recordingReady = false;
+
+    const startBtn   = document.getElementById('startBtn');
+    const stopBtn    = document.getElementById('stopBtn');
+    const convertBtn = document.getElementById('convertBtn');
+    const copyBtn    = document.getElementById('copyBtn');
+    const copyIcon   = document.getElementById('copyIcon');
+    const micRing    = document.getElementById('micRing');
+    const barsWrap   = document.getElementById('barsWrap');
+    const statusText = document.getElementById('statusText');
+    const mainCard   = document.getElementById('mainCard');
+    const toast      = document.getElementById('toast');
+    const output     = document.getElementById('output');
+
+    const checkIcon = `<svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>`;
+    const clipIcon = `<svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="13" height="13" rx="2"/>
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+    </svg>`;
+
+    let copyTimeout;
+    copyBtn.onclick = async () => {
+      const text = output.value;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.classList.add('copied');
+        copyBtn.innerHTML = checkIcon + ' Copied!';
+        clearTimeout(copyTimeout);
+        copyTimeout = setTimeout(() => {
+          copyBtn.classList.remove('copied');
+          copyBtn.innerHTML = clipIcon + ' Copy';
+        }, 2000);
+      } catch {
+        output.select();
+        document.execCommand('copy');
+      }
+    };
+
+    function setRecordingState(active) {
+      if (active) {
+        micRing.classList.add('active');
+        barsWrap.classList.add('visible');
+        statusText.classList.add('active');
+        mainCard.classList.add('recording');
+        statusText.innerHTML = '<span class="dot"></span>Recording…';
+      } else {
+        micRing.classList.remove('active');
+        barsWrap.classList.remove('visible');
+        statusText.classList.remove('active');
+        mainCard.classList.remove('recording');
+      }
+    }
+
+    startBtn.onclick = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks   = [];
+        recordingReady = false;
+
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.start();
+
+        setRecordingState(true);
+        startBtn.disabled   = true;
+        stopBtn.disabled    = false;
+        convertBtn.disabled = true;
+        copyBtn.disabled    = true;
+      } catch (err) {
+        statusText.textContent = 'Mic access denied';
+        console.error(err);
+      }
+    };
+
+    stopBtn.onclick = () => {
+      recordingReady = false;
+
+      mediaRecorder.onstop = () => {
+        recordingReady = true;
+        statusText.textContent = 'Recording ready';
+        convertBtn.disabled = false;
+      };
+
+      mediaRecorder.stop();
+      setRecordingState(false);
+      startBtn.disabled = false;
+      stopBtn.disabled  = true;
+    };
+
+    convertBtn.onclick = async () => {
+      if (!recordingReady) {
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2800);
+        return;
+      }
+
+      const language = document.getElementById('language').value;
+      const blob     = new Blob(audioChunks, { type: 'audio/webm' });
+      const formData = new FormData();
+      formData.append('audio', blob, 'recording.webm');
+      formData.append('language', language);
+
+      convertBtn.innerHTML = '<div class="spinner"></div> Processing…';
+      convertBtn.disabled  = true;
+      output.value         = '';
+      statusText.textContent = 'Transcribing…';
+
+      try {
+        const response = await fetch('/transcribe', { method: 'POST', body: formData });
+        const data     = await response.json();
+        output.value   = data.transcript;
+        statusText.textContent = 'Done ✓';
+        copyBtn.disabled = false;
+      } catch (err) {
+        console.error('Transcription error:', err);
+        statusText.textContent = 'Error — please try again';
+      } finally {
+        convertBtn.innerHTML = `
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg> Transcribe`;
+        convertBtn.disabled = false;
+      }
+    };
+  </script>
+
+</body>
+</html>
